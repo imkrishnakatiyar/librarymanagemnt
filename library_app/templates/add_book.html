@@ -1,0 +1,414 @@
+{% extends "base.html" %}  {# Inherits layout structure from base template #}
+{% block title %}Add Book — Bibliotheca{% endblock %}  {# Sets browser tab title #}
+{% block page_title %}Add Book{% endblock %}  {# Sets heading text shown in the topbar #}
+{% block content %}  {# Opens the main content block injected into base layout #}
+<div class="page-header">  {# Page header wrapper with flex layout #}
+  <div>
+    <h2>Add New Book</h2>  {# Section heading for the page #}
+    <p>Fill in the details to add a book to the catalogue</p>  {# Subtitle describing the page purpose #}
+  </div>
+  <a href="{{ url_for('catalogue') }}" class="btn btn-outline">← Back to Catalogue</a>  {# Outline button linking back to the catalogue route #}
+</div>
+
+<style>
+  .isbn-row {  /* Flex container that holds the ISBN input and fetch button side by side */
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .isbn-row .form-group {  /* Makes the ISBN input field expand to fill available space */
+    flex: 1;
+    margin-bottom: 0;
+  }
+  .btn-fetch {  /* Styles the fetch button with indigo background, fixed height, and flex layout for spinner+text */
+    white-space: nowrap;
+    padding: 10px 18px;
+    background: #4f46e5;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s;
+    height: 40px;
+  }
+  .btn-fetch:hover { background: #4338ca; }  /* Darkens fetch button on hover */
+  .btn-fetch:disabled { background: #a5b4fc; cursor: not-allowed; }  /* Dims fetch button and blocks interaction while loading */
+
+  .fetch-status {  /* Container for the status message shown below the ISBN row */
+    margin-top: 8px;
+    font-size: 13px;
+    min-height: 18px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fetch-status.success { color: #16a34a; }  /* Green text for successful fetch status */
+  .fetch-status.error   { color: #dc2626; }  /* Red text for error fetch status */
+  .fetch-status.loading { color: #6b7280; }  /* Grey text for loading fetch status */
+
+  .spinner {  /* Small circular CSS spinner, hidden by default */
+    width: 14px;
+    height: 14px;
+    border: 2px solid #d1d5db;
+    border-top-color: #4f46e5;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  .spinner.active { display: inline-block; }  /* Makes spinner visible when active class is added */
+  @keyframes spin { to { transform: rotate(360deg); } }  /* Keyframe that rotates spinner element continuously */
+
+  .autofilled {  /* Green-tinted highlight applied briefly to fields auto-filled by the fetch */
+    background: #f0fdf4 !important;
+    border-color: #86efac !important;
+    transition: background 0.4s, border-color 0.4s;
+  }
+
+  .book-cover-wrapper {  /* Hidden flex container that reveals the book cover preview after a successful fetch */
+    display: none;
+    margin-top: 16px;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    animation: fadeIn 0.3s ease;
+  }
+  .book-cover-wrapper.visible { display: flex; }  /* Makes cover wrapper visible when visible class is added #}*/
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }  /* Slide-up fade-in animation for the cover wrapper */
+
+  .book-cover-img {  /* Styles the fetched cover image with fixed dimensions, rounded corners and shadow */
+    width: 90px;
+    min-width: 90px;
+    height: 130px;
+    object-fit: cover;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    border: 1px solid #e2e8f0;
+    background: #e2e8f0;
+  }
+  .book-cover-placeholder {  /* Grey placeholder box shown while cover image is loading or unavailable */
+    width: 90px;
+    min-width: 90px;
+    height: 130px;
+    border-radius: 6px;
+    background: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    color: #94a3b8;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  .book-cover-meta {  /* Vertical flex container for fetched book title, author and year text */
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .book-cover-meta .book-fetched-title {  /* Bold dark text for the fetched book title in the cover preview */
+    font-weight: 600;
+    font-size: 15px;
+    color: #1e293b;
+    line-height: 1.4;
+  }
+  .book-cover-meta .book-fetched-author {  /* Muted smaller text for the fetched author name in the cover preview */
+    font-size: 13px;
+    color: #64748b;
+  }
+  .book-cover-meta .book-fetched-year {  /* Lighter smallest text for the publication year in the cover preview */
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .cover-source-note {  /* Tiny attribution note crediting Open Library as the cover source */
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: auto;
+  }
+</style>
+
+<div style="max-width:680px">  {# Constrains form width to 680px for readability #}
+  <div class="card">  {# Card container for the book information form #}
+    <div class="card-header"><div class="card-title">Book Information</div></div>  {# Card header with section title #}
+    <div style="padding:28px">  {# Padded body wrapping the form #}
+      <form method="POST" id="addBookForm">  {# POST form that submits book details to the server #}
+        <div class="form-grid">  {# CSS grid layout for form field pairs #}
+
+          <!-- ISBN with Fetch Button -->
+          <div class="form-group full">  {# Full-width form group spanning both grid columns #}
+            <label>ISBN *</label>  {# Required field label for ISBN input #}
+            <div class="isbn-row">  {# Flex row holding ISBN input and fetch button side by side #}
+              <div class="form-group">  {# Wrapper that lets ISBN input expand to fill available width #}
+                <input type="text" name="isbn" id="isbnInput" required placeholder="e.g. 978-0061965784">  {# Required text input for ISBN with example placeholder #}
+              </div>
+              <button type="button" class="btn-fetch" id="fetchBtn" onclick="fetchBookDetails()">  {# Button that triggers the fetchBookDetails JS function on click #}
+                <span id="fetchSpinner" class="spinner"></span>  {# Spinner element shown during active fetch #}
+                <span id="fetchBtnText">🔍 Fetch Details</span>  {# Button label text, updated to "Fetching…" during request #}
+              </button>
+            </div>
+            <div class="fetch-status" id="fetchStatus"></div>  {# Status message area updated dynamically by JS with success/error/loading states #}
+
+            <!-- Book Cover Preview -->
+            <div class="book-cover-wrapper" id="bookCoverWrapper">  {# Hidden wrapper revealed by JS after a successful fetch #}
+              <div id="bookCoverImgWrap">  {# Container that holds either the cover image or the placeholder #}
+                <div class="book-cover-placeholder" id="bookCoverPlaceholder">📖</div>  {# Placeholder shown while cover image loads or if unavailable #}
+                <img id="bookCoverImg" class="book-cover-img" style="display:none" alt="Book cover">  {# Cover image element, hidden until successfully loaded #}
+              </div>
+              <div class="book-cover-meta">  {# Vertical container for the fetched book metadata text #}
+                <div class="book-fetched-title" id="coverTitle"></div>  {# Populated by JS with the fetched book title #}
+                <div class="book-fetched-author" id="coverAuthor"></div>  {# Populated by JS with the fetched author name(s) #}
+                <div class="book-fetched-year" id="coverYear"></div>  {# Populated by JS with the fetched publication year #}
+                <div class="cover-source-note">Cover via Open Library</div>  {# Static attribution note for the cover image source #}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">  {# Half-width form group for title field #}
+            <label>Title *</label>  {# Required field label for title input #}
+            <input type="text" name="title" id="titleInput" required placeholder="Book title">  {# Required text input for book title, auto-filled by fetch #}
+          </div>
+          <div class="form-group">  {# Half-width form group for author field #}
+            <label>Author *</label>  {# Required field label for author input #}
+            <input type="text" name="author" id="authorInput" required placeholder="Author name">  {# Required text input for author, auto-filled by fetch #}
+          </div>
+          <div class="form-group">  {# Half-width form group for genre select #}
+            <label>Genre</label>  {# Optional field label for genre select #}
+            <select name="genre" id="genreSelect">  {# Dropdown for genre selection, auto-selected by fetch via keyword matching #}
+              <option value="">Select genre</option>  {# Default empty option prompting selection #}
+              <option>Fiction</option>  {# Genre option: Fiction #}
+              <option>Non-Fiction</option>  {# Genre option: Non-Fiction #}
+              <option>Dystopian</option>  {# Genre option: Dystopian #}
+              <option>Sci-Fi</option>  {# Genre option: Sci-Fi #}
+              <option>Fantasy</option>  {# Genre option: Fantasy #}
+              <option>Mystery</option>  {# Genre option: Mystery #}
+              <option>Biography</option>  {# Genre option: Biography #}
+              <option>Self-Help</option>  {# Genre option: Self-Help #}
+              <option>Technology</option>  {# Genre option: Technology #}
+              <option>History</option>  {# Genre option: History #}
+              <option>Science</option>  {# Genre option: Science #}
+              <option>Philosophy</option>  {# Genre option: Philosophy #}
+              <option>Other</option>  {# Genre option: Other (catch-all) #}
+            </select>
+          </div>
+          <div class="form-group">  {# Half-width form group for publication year field #}
+            <label>Publication Year</label>  {# Optional field label for year input #}
+            <input type="number" name="year" id="yearInput" placeholder="e.g. 2023" min="1000" max="2100">  {# Number input for publication year bounded between 1000 and 2100, auto-filled by fetch #}
+          </div>
+          <div class="form-group">  {# Half-width form group for copies count field #}
+            <label>Number of Copies *</label>  {# Required field label for copies input #}
+            <input type="number" name="copies" required min="1" value="1">  {# Required number input for copy count, defaults to 1 with minimum of 1 #}
+          </div>
+          <div class="form-group full">  {# Full-width form group for description textarea #}
+            <label>Description</label>  {# Optional field label for description textarea #}
+            <textarea name="description" id="descriptionInput" placeholder="Brief description of the book…"></textarea>  {# Optional textarea for book description, auto-filled by fetch if notes exist #}
+          </div>
+        </div>
+
+        <div style="margin-top:24px; display:flex; gap:12px">  {# Flex row with top margin for the form action buttons #}
+          <button type="submit" class="btn btn-primary">Add to Catalogue</button>  {# Primary submit button that posts the form #}
+          <a href="{{ url_for('catalogue') }}" class="btn btn-outline">Cancel</a>  {# Outline cancel button that navigates back to catalogue without submitting #}
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Maps genre names to arrays of subject keywords used for auto-detecting genre from Open Library subjects
+  const genreKeywords = {
+    "Fiction":      ["fiction", "novel", "literature"],
+    "Non-Fiction":  ["nonfiction", "non-fiction"],
+    "Dystopian":    ["dystopia", "dystopian"],
+    "Sci-Fi":       ["science fiction", "sci-fi", "space opera"],
+    "Fantasy":      ["fantasy", "magic", "wizards"],
+    "Mystery":      ["mystery", "crime", "detective", "thriller"],
+    "Biography":    ["biography", "memoir", "autobiography"],
+    "Self-Help":    ["self-help", "motivat", "personal development"],
+    "Technology":   ["technology", "computer", "programming", "software"],
+    "History":      ["history", "historical"],
+    "Science":      ["science", "physics", "biology", "chemistry"],
+    "Philosophy":   ["philosophy", "ethics", "logic"],
+  };
+
+  // Joins all subject strings, then iterates genreKeywords to return the first genre whose keywords appear in subjects
+  function guessGenre(subjects = []) {
+    const joined = subjects.join(" ").toLowerCase();  // Flattens all subject strings into one lowercased string for matching
+    for (const [genre, keywords] of Object.entries(genreKeywords)) {  // Iterates each genre and its keyword list
+      if (keywords.some(kw => joined.includes(kw))) return genre;  // Returns genre on first keyword match found in subjects
+    }
+    return "";  // Returns empty string if no genre keyword matches
+  }
+
+  // Updates the fetch status element with a CSS type class and an HTML message
+  function setStatus(type, message) {
+    const el = document.getElementById("fetchStatus");  // Gets the status div element
+    el.className = "fetch-status " + type;  // Sets class to fetch-status plus success/error/loading modifier
+    el.innerHTML = message;  // Injects the status message HTML into the element
+  }
+
+  // Briefly highlights a field with a green autofilled style then removes it after 2.5 seconds
+  function markAutofilled(id) {
+    const el = document.getElementById(id);  // Gets the form field by ID
+    if (el && el.value) {  // Only applies highlight if element exists and has a value
+      el.classList.add("autofilled");  // Adds green highlight class
+      setTimeout(() => el.classList.remove("autofilled"), 2500);  // Removes highlight after 2.5 seconds
+    }
+  }
+
+  // Reveals the cover preview panel and attempts to load the cover image from Open Library by ISBN then OLID
+  function showBookCover(isbn, book) {
+    const wrapper   = document.getElementById("bookCoverWrapper");  // Gets the cover wrapper element
+    const img       = document.getElementById("bookCoverImg");  // Gets the cover image element
+    const placeholder = document.getElementById("bookCoverPlaceholder");  // Gets the placeholder element
+    const coverTitle  = document.getElementById("coverTitle");  // Gets the title display element
+    const coverAuthor = document.getElementById("coverAuthor");  // Gets the author display element
+    const coverYear   = document.getElementById("coverYear");  // Gets the year display element
+
+    // Populate meta text
+    coverTitle.textContent  = book.title || "";  // Sets cover preview title from fetched book data
+    coverAuthor.textContent = book.authors?.map(a => a.name).join(", ") || "";  // Joins all author names with comma separator
+    const yr = book.publish_date?.match(/\d{4}/)?.[0];  // Extracts 4-digit year from publish_date string using regex
+    coverYear.textContent   = yr ? `Published ${yr}` : "";  // Sets year text or empty string if not found
+
+    // Try cover image — Open Library provides covers by ISBN
+    // Sizes: S, M, L
+    const coverUrl = `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;  // Builds medium cover URL from ISBN using Open Library API
+
+    img.style.display = "none";  // Hides the image element before attempting to load
+    placeholder.style.display = "flex";  // Shows placeholder while image loads
+    wrapper.classList.add("visible");  // Reveals the cover wrapper panel
+
+    img.onload = () => {  // Fires when cover image loads successfully
+      placeholder.style.display = "none";  // Hides placeholder once image is ready
+      img.style.display = "block";  // Shows the loaded cover image
+    };
+    img.onerror = () => {  // Fires when ISBN-based cover URL fails to load
+      // Try by OLID if available
+      const olid = book.key?.replace("/books/", "");  // Extracts the Open Library ID from the book key path
+      if (olid) {  // If an OLID is available, attempts fallback cover URL
+        const olidUrl = `https://covers.openlibrary.org/b/olid/${olid}-M.jpg?default=false`;  // Builds fallback cover URL using Open Library ID
+        img.onerror = () => {  // Fires if OLID cover URL also fails
+          placeholder.style.display = "flex";  // Shows placeholder if both cover attempts fail
+          img.style.display = "none";  // Hides broken image element
+        };
+        img.src = olidUrl;  // Attempts to load the OLID-based fallback cover
+      } else {
+        placeholder.style.display = "flex";  // Shows placeholder if no OLID is available
+        img.style.display = "none";  // Hides image element when no fallback is possible
+      }
+    };
+    img.src = coverUrl;  // Starts loading the ISBN-based cover image
+  }
+
+  // Validates ISBN, calls Open Library API, auto-fills form fields and shows cover preview
+  async function fetchBookDetails() {
+    const isbnRaw = document.getElementById("isbnInput").value.trim();  // Gets raw ISBN value and trims whitespace
+    const isbn = isbnRaw.replace(/[-\s]/g, "");  // Strips hyphens and spaces to get pure digit string
+
+    if (!isbn) {  // Guards against empty ISBN submission
+      setStatus("error", "⚠️ Please enter an ISBN first.");
+      return;
+    }
+    if (!/^\d{10}(\d{3})?$/.test(isbn)) {  // Validates that ISBN is exactly 10 or 13 digits
+      setStatus("error", "⚠️ ISBN must be 10 or 13 digits.");
+      return;
+    }
+
+    // Set loading state
+    const btn = document.getElementById("fetchBtn");  // Gets fetch button element
+    const spinner = document.getElementById("fetchSpinner");  // Gets spinner element inside button
+    const btnText = document.getElementById("fetchBtnText");  // Gets button text label element
+    btn.disabled = true;  // Disables button to prevent duplicate requests
+    spinner.classList.add("active");  // Shows spinner inside button
+    btnText.textContent = "Fetching…";  // Updates button label to loading text
+    setStatus("loading", '<span class="spinner active"></span> Looking up ISBN…');  // Shows loading status with inline spinner
+
+    try {
+      const url = `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;  // Builds Open Library API URL for the given ISBN
+      const res = await fetch(url);  // Sends GET request to Open Library API
+      if (!res.ok) throw new Error("Network error");  // Throws if HTTP response is not successful
+      const data = await res.json();  // Parses JSON response body
+      const key = `ISBN:${isbn}`;  // Builds the key used to look up the book in the response object
+
+      if (!data[key]) {  // Checks if the API returned data for this ISBN
+        setStatus("error", "❌ No book found for this ISBN. Please fill details manually.");
+        return;
+      }
+
+      const book = data[key];  // Extracts the book data object from the response
+
+      // Title
+      if (book.title) {  // Auto-fills title field if title exists in response
+        document.getElementById("titleInput").value = book.title;
+        markAutofilled("titleInput");  // Briefly highlights the auto-filled title field
+      }
+
+      // Authors
+      if (book.authors?.length) {  // Auto-fills author field if authors array is present and non-empty
+        const authors = book.authors.map(a => a.name).join(", ");  // Joins multiple author names with comma
+        document.getElementById("authorInput").value = authors;
+        markAutofilled("authorInput");  // Briefly highlights the auto-filled author field
+      }
+
+      // Year
+      const year = book.publish_date?.match(/\d{4}/)?.[0];  // Extracts 4-digit year from publish_date with regex
+      if (year) {  // Auto-fills year field if a year was found
+        document.getElementById("yearInput").value = year;
+        markAutofilled("yearInput");  // Briefly highlights the auto-filled year field
+      }
+
+      // Description
+      if (book.notes) {  // Auto-fills description if notes field exists in response
+        const desc = typeof book.notes === "string" ? book.notes : book.notes.value || "";  // Handles notes as either a plain string or an object with a value property
+        if (desc) {
+          document.getElementById("descriptionInput").value = desc;
+          markAutofilled("descriptionInput");  // Briefly highlights the auto-filled description field
+        }
+      }
+
+      // Genre from subjects
+      const subjects = book.subjects?.map(s => (typeof s === "string" ? s : s.name)) || [];  // Normalises subjects to an array of strings handling both string and object formats
+      const genre = guessGenre(subjects);  // Runs keyword matching to determine the best-fit genre
+      if (genre) {  // Sets the genre dropdown if a match was found
+        document.getElementById("genreSelect").value = genre;
+      }
+
+      // Book cover image
+      showBookCover(isbn, book);  // Triggers cover preview display with fetched book data
+
+      const filled = [book.title, book.authors?.length, year].filter(Boolean).length;  // Counts how many key fields were successfully auto-filled
+      setStatus("success", `✅ Details fetched! ${filled} field(s) auto-filled. Review and edit as needed.`);  // Shows success message with count of filled fields
+
+    } catch (err) {
+      setStatus("error", "❌ Failed to fetch details. Check your connection or fill manually.");  // Shows error message on fetch failure
+      console.error(err);  // Logs the error to the browser console for debugging
+    } finally {
+      btn.disabled = false;  // Re-enables the fetch button after request completes or fails
+      spinner.classList.remove("active");  // Hides the spinner inside the button
+      btnText.textContent = "🔍 Fetch Details";  // Resets button label to default text
+    }
+  }
+
+  // Allows pressing Enter in the ISBN input field to trigger the fetch instead of submitting the form
+  document.getElementById("isbnInput").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") {  // Checks if the pressed key is Enter
+      e.preventDefault();  // Prevents default form submission on Enter key
+      fetchBookDetails();  // Calls fetch function when Enter is pressed in ISBN field
+    }
+  });
+
+  // Clears the cover preview panel and status message when the ISBN input is emptied
+  document.getElementById("isbnInput").addEventListener("input", function() {
+    if (!this.value.trim()) {  // Checks if the ISBN field has been cleared
+      document.getElementById("bookCoverWrapper").classList.remove("visible");  // Hides cover preview when ISBN is cleared
+      document.getElementById("fetchStatus").innerHTML = "";  // Clears the status message when ISBN is cleared
+    }
+  });
+</script>
+{% endblock %}  {# Ends the content block #}

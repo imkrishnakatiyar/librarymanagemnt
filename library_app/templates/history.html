@@ -1,0 +1,64 @@
+{% extends "base.html" %}  {# Inherits layout structure from base template #}
+{% block title %}Transaction History — Bibliotheca{% endblock %}  {# Sets browser tab title #}
+{% block page_title %}Transaction History{% endblock %}  {# Sets heading text shown in the topbar #}
+
+{% block content %}  {# Opens the main content block injected into base layout #}
+<div class="page-header">  {# Page header wrapper with flex layout #}
+  <div>
+    <h2>Transaction History</h2>  {# Section heading for the page #}
+    <p>Complete log of all book issues and returns</p>  {# Subtitle describing the page purpose #}
+  </div>
+</div>
+
+<div class="card">  {# Card container for the transactions table #}
+  {% if transactions %}  {# Conditional: renders table only if transactions list is non-empty #}
+  <table>  {# HTML table for transaction records #}
+    <thead>  {# Table header row #}
+      <tr>
+        <th>#</th>  {# Column: transaction ID #}
+        <th>Book</th>  {# Column: book title #}
+        <th>Member</th>  {# Column: member name and ID #}
+        <th>Issued On</th>  {# Column: date the book was issued #}
+        <th>Due Date</th>  {# Column: expected return date #}
+        <th>Returned On</th>  {# Column: actual return date if returned #}
+        <th>Status</th>  {# Column: current status badge #}
+      </tr>
+    </thead>
+    <tbody>  {# Table body populated by Jinja2 loop #}
+      {% for t in transactions %}  {# Iterates over each transaction in the transactions list #}
+      <tr class="{% if t.overdue %}overdue-row{% endif %}">  {# Applies overdue-row CSS class to the row if transaction is overdue #}
+        <td style="color:var(--muted); font-size:0.78rem; font-family:monospace">{{ t.id }}</td>  {# Displays transaction ID in small muted monospace text #}
+        <td><strong style="font-size:0.875rem">{{ t.title }}</strong></td>  {# Displays book title in bold slightly-reduced text #}
+        <td>
+          <div style="font-size:0.875rem">{{ t.name }}</div>  {# Displays member name in slightly-reduced text #}
+          <div style="font-size:0.72rem; color:var(--muted)">#{{ t.member_id }}</div>  {# Displays member ID in very small muted text below the name #}
+        </td>
+        <td style="font-size:0.8rem; color:var(--muted)">{{ t.issued_on[:10] }}</td>  {# Slices issued_on to YYYY-MM-DD and renders in small muted text #}
+        <td style="font-size:0.82rem">
+          {{ t.due_date }}  {# Displays the due date #}
+          {% if t.overdue %}<span class="overdue-tag">Overdue</span>{% endif %}  {# Appends an overdue tag label inline if the transaction is past due #}
+        </td>
+        <td style="font-size:0.8rem; color:var(--muted)">
+          {% if t.returned_on %}{{ t.returned_on[:10] }}{% else %}—{% endif %}  {# Displays return date sliced to YYYY-MM-DD, or em-dash if not yet returned #}
+        </td>
+        <td>
+          {% if t.status == 'issued' and t.overdue %}  {# Conditional: checks if book is both issued and overdue #}
+          <span class="badge badge-red">Overdue</span>  {# Red badge for overdue issued books #}
+          {% elif t.status == 'issued' %}  {# Condition: book is issued but not overdue #}
+          <span class="badge badge-gold">Issued</span>  {# Gold badge for currently active issues #}
+          {% else %}  {# Fallback: book has been returned #}
+          <span class="badge badge-green">Returned</span>  {# Green badge for successfully returned books #}
+          {% endif %}  {# Ends the status conditional #}
+        </td>
+      </tr>
+      {% endfor %}  {# Ends the transaction iteration loop #}
+    </tbody>
+  </table>
+  {% else %}  {# Fallback block when no transactions exist #}
+  <div class="empty-state">  {# Centered empty-state container #}
+    <div class="emoji">📋</div>  {# Decorative emoji icon for empty state #}
+    <p>No transactions recorded yet.</p>  {# Message shown when transaction log is empty #}
+  </div>
+  {% endif %}  {# Ends the transactions existence conditional #}
+</div>
+{% endblock %}  {# Ends the content block #}

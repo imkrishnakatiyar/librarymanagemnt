@@ -1,0 +1,102 @@
+{% extends "base.html" %}  {# Inherits layout structure from base template #}
+{% block title %}Dashboard — Bibliotheca{% endblock %}  {# Sets browser tab title #}
+{% block page_title %}Dashboard{% endblock %}  {# Sets heading text shown in the topbar #}
+{% block topbar_actions %}  {# Injects action buttons into the topbar slot #}
+  <a href="{{ url_for('add_book') }}" class="btn btn-primary btn-sm">＋ Add Book</a>  {# Primary button linking to the add-book route #}
+  <a href="{{ url_for('add_member') }}" class="btn btn-outline btn-sm">＋ New Member</a>  {# Outline button linking to the add-member route #}
+{% endblock %}
+
+{% block content %}  {# Opens the main content block injected into base layout #}
+<div class="page-header">  {# Page header wrapper with flex layout #}
+  <div>
+    <h2>Good day, Librarian 👋</h2>  {# Greeting heading for the librarian #}
+    <p>Here's an overview of the library today</p>  {# Subtitle describing the page purpose #}
+  </div>
+</div>
+
+<div class="stat-grid">  {# CSS grid container for the four stat cards #}
+  <div class="stat-card">  {# Default-styled stat card for total books #}
+    <div class="stat-label">Total Books</div>  {# Label text for the stat #}
+    <div class="stat-value">{{ stats.total_books }}</div>  {# Renders total book count from stats object #}
+    <div class="stat-icon">📚</div>  {# Decorative emoji icon for the card #}
+  </div>
+  <div class="stat-card green">  {# Green-accented stat card for available copies #}
+    <div class="stat-label">Available Copies</div>  {# Label text for the stat #}
+    <div class="stat-value">{{ stats.available_books }}</div>  {# Renders count of available (non-issued) books #}
+    <div class="stat-icon">✅</div>  {# Decorative emoji icon for the card #}
+  </div>
+  <div class="stat-card red">  {# Red-accented stat card for issued books #}
+    <div class="stat-label">Books Issued</div>  {# Label text for the stat #}
+    <div class="stat-value">{{ stats.active_issues }}</div>  {# Renders count of currently active issues #}
+    <div class="stat-icon">🔖</div>  {# Decorative emoji icon for the card #}
+  </div>
+  <div class="stat-card">  {# Default-styled stat card for total members #}
+    <div class="stat-label">Members</div>  {# Label text for the stat #}
+    <div class="stat-value">{{ stats.total_members }}</div>  {# Renders total registered member count #}
+    <div class="stat-icon">👥</div>  {# Decorative emoji icon for the card #}
+  </div>
+</div>
+
+<div class="card">  {# Card container for the recent activity table #}
+  <div class="card-header">  {# Flex header row for the card title and action #}
+    <div class="card-title">Recent Activity</div>  {# Section title for recent transactions #}
+    <a href="{{ url_for('history') }}" class="btn btn-outline btn-sm">View All</a>  {# Outline button linking to full transaction history #}
+  </div>
+  {% if recent %}  {# Conditional: renders table only if recent transactions exist #}
+  <table>  {# HTML table for recent transaction records #}
+    <thead>  {# Table header row #}
+      <tr>
+        <th>Book</th>  {# Column: book title #}
+        <th>Member</th>  {# Column: member name and ID #}
+        <th>Issued On</th>  {# Column: issue date #}
+        <th>Due Date</th>  {# Column: expected return date #}
+        <th>Status</th>  {# Column: current issue/return status #}
+      </tr>
+    </thead>
+    <tbody>  {# Table body populated by Jinja2 loop #}
+      {% for t in recent %}  {# Iterates over each transaction in the recent list #}
+      <tr>
+        <td><strong>{{ t.title }}</strong></td>  {# Displays book title in bold #}
+        <td>{{ t.name }} <span style="color:var(--muted);font-size:0.75rem">#{{ t.member_id }}</span></td>  {# Displays member name with ID in small muted text #}
+        <td style="color:var(--muted); font-size:0.8rem">{{ t.issued_on[:10] }}</td>  {# Slices issued_on to YYYY-MM-DD and renders in muted small text #}
+        <td style="font-size:0.8rem">{{ t.due_date }}</td>  {# Displays due date in small text #}
+        <td>
+          {% if t.status == 'issued' %}  {# Conditional: checks if the transaction is still active #}
+          <span class="badge badge-gold">Issued</span>  {# Gold badge for currently issued books #}
+          {% else %}
+          <span class="badge badge-muted">Returned</span>  {# Muted badge for returned books #}
+          {% endif %}  {# Ends status conditional #}
+        </td>
+      </tr>
+      {% endfor %}  {# Ends the transaction iteration loop #}
+    </tbody>
+  </table>
+  {% else %}  {# Fallback block when no recent transactions exist #}
+  <div class="empty-state">  {# Centered empty-state container #}
+    <div class="emoji">📭</div>  {# Decorative emoji icon for empty state #}
+    <p>No transactions yet. Head to the Issue / Return Desk to get started.</p>  {# Instructional message with call to action #}
+  </div>
+  {% endif %}  {# Ends the recent transactions conditional #}
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:4px;">  {# Two-column CSS grid for the quick-action cards #}
+  <div class="card">  {# Card container for the quick issue shortcut #}
+    <div class="card-header">  {# Card header row #}
+      <div class="card-title">Quick Issue a Book</div>  {# Title for the quick issue card #}
+    </div>
+    <div style="padding:24px">  {# Padded body of the quick issue card #}
+      <p style="font-size:0.85rem; color:var(--muted); margin-bottom:16px;">Head to the Issue / Return Desk to check out books to members or process returns.</p>  {# Descriptive helper text for the action #}
+      <a href="{{ url_for('desk') }}" class="btn btn-primary">Go to Desk →</a>  {# Primary button linking to the issue/return desk route #}
+    </div>
+  </div>
+  <div class="card">  {# Card container for the browse catalogue shortcut #}
+    <div class="card-header">  {# Card header row #}
+      <div class="card-title">Browse Catalogue</div>  {# Title for the catalogue card #}
+    </div>
+    <div style="padding:24px">  {# Padded body of the catalogue card #}
+      <p style="font-size:0.85rem; color:var(--muted); margin-bottom:16px;">Explore all books, filter by genre, and manage the collection from the catalogue.</p>  {# Descriptive helper text for the action #}
+      <a href="{{ url_for('catalogue') }}" class="btn btn-gold">Browse Books →</a>  {# Gold button linking to the catalogue route #}
+    </div>
+  </div>
+</div>
+{% endblock %}  {# Ends the content block #}
